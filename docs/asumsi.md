@@ -16,6 +16,13 @@ Format tiap entri:
 
 ## Aturan ambigu dari docs/aturan-bisnis.md
 
+## A-07: kuota laptop dan status penempatan jadwal
+- Pertanyaan: Apakah DIAJUKAN dihitung dalam kuota laptop? Apakah peminjaman DITOLAK atau DIBATALKAN masih menempati jadwal?
+- Keputusan: DIAJUKAN tidak dihitung dalam kuota; hanya DISETUJUI dan DIPINJAM yang dihitung. DITOLAK dan DIBATALKAN tidak menempati jadwal.
+- Alasan: Kuota mengikuti tepat status aktif yang ditetapkan pada aturan bisnis. Pengajuan yang belum disetujui masih dapat menahan jadwal, tetapi pengajuan yang ditolak atau dibatalkan tidak lagi memerlukan aset.
+- Dampak ke kode: `JadwalPeminjaman.bentrok()` dan `JadwalPeminjaman.ajukan()`.
+- Tes yang membuktikan: `StatusdanKuotaTest.pengajuanTidakDihitungDalamKuota()` dan `StatusdanKuotaTest.statusDitolakDanDibatalkanTidakMenahanJadwal()`.
+
 Salin setiap pertanyaan ambigu (nomor 1 sampai 7) ke sini dan jawab. Contoh:
 
 ## A-01: batas waktu bentrok
