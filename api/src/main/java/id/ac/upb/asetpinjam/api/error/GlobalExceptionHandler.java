@@ -1,5 +1,11 @@
 package id.ac.upb.asetpinjam.api.error;
 
+import id.ac.upb.asetpinjam.api.aset.AsetSudahAdaException;
+import id.ac.upb.asetpinjam.api.aset.AsetTidakDitemukanException;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
@@ -14,4 +20,22 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(AsetTidakDitemukanException.class)
+    public ResponseEntity<KesalahanApi> asetTidakDitemukan(AsetTidakDitemukanException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new KesalahanApi(404, exception.getMessage(), Map.of()));
+    }
+
+    @ExceptionHandler(AsetSudahAdaException.class)
+    public ResponseEntity<KesalahanApi> asetSudahAda(AsetSudahAdaException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new KesalahanApi(409, exception.getMessage(), Map.of()));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<KesalahanApi> permintaanTidakValid(IllegalArgumentException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new KesalahanApi(400, exception.getMessage(), Map.of()));
+    }
 }
