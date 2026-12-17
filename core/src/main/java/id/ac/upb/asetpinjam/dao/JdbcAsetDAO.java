@@ -1,7 +1,20 @@
 package id.ac.upb.asetpinjam.dao;
 
+import id.ac.upb.asetpinjam.exception.DataAksesException;
+import id.ac.upb.asetpinjam.factory.AsetFactory;
 import id.ac.upb.asetpinjam.model.Aset;
+import id.ac.upb.asetpinjam.model.AlatLab;
+import id.ac.upb.asetpinjam.model.JenisAset;
+import id.ac.upb.asetpinjam.model.Kondisi;
+import id.ac.upb.asetpinjam.model.Laptop;
+import id.ac.upb.asetpinjam.model.Ruang;
+import id.ac.upb.asetpinjam.model.StatusAset;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -21,26 +34,136 @@ public class JdbcAsetDAO implements AsetDAO {
 
     @Override
     public void simpan(Aset aset) {
-        throw new UnsupportedOperationException("TODO minggu 11: simpan");
+        String sql = """
+                INSERT INTO aset
+                    (kode, nama, jenis, status, kondisi, kapasitas, spesifikasi,
+                     nomor_inventaris, laboratorium, tingkat_risiko)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
+
+        try (Connection koneksi = sumberKoneksi.get();
+             PreparedStatement pernyataan = koneksi.prepareStatement(sql)) {
+            pernyataan.setString(1, aset.getKode());
+            pernyataan.setString(2, aset.getNama());
+            pernyataan.setString(3, aset.getJenis().name());
+            pernyataan.setString(4, aset.getStatus().name());
+            pernyataan.setString(5, aset.getKondisi().name());
+
+            if (aset instanceof Ruang ruang) {
+                pernyataan.setInt(6, ruang.getKapasitas());
+                pernyataan.setString(7, null);
+                pernyataan.setString(8, null);
+                pernyataan.setString(9, null);
+                pernyataan.setString(10, null);
+            } else if (aset instanceof Laptop laptop) {
+                pernyataan.setNull(6, Types.INTEGER);
+                pernyataan.setString(7, laptop.getSpesifikasi());
+                pernyataan.setString(8, laptop.getNomorInventaris());
+                pernyataan.setString(9, null);
+                pernyataan.setString(10, null);
+            } else if (aset instanceof AlatLab alatLab) {
+                pernyataan.setNull(6, Types.INTEGER);
+                pernyataan.setString(7, null);
+                pernyataan.setString(8, null);
+                pernyataan.setString(9, alatLab.getLaboratorium());
+                pernyataan.setString(10, alatLab.getTingkatRisiko().name());
+            } else {
+                throw new IllegalArgumentException("Jenis aset tidak didukung.");
+            }
+
+            pernyataan.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal menyimpan aset " + aset.getKode(), e);
+        }
     }
 
     @Override
     public Optional<Aset> cariByKode(String kode) {
-        throw new UnsupportedOperationException("TODO minggu 11: cariByKode");
+        String sql = """
+                SELECT kode, nama, jenis, status, kondisi, kapasitas, spesifikasi,
+                       nomor_inventaris, laboratorium, tingkat_risiko
+                FROM aset
+                WHERE kode = ?
+                """;
+
+        try (Connection koneksi = sumberKoneksi.get();
+             PreparedStatement pernyataan = koneksi.prepareStatement(sql)) {
+            pernyataan.setString(1, kode);
+            try (ResultSet hasil = pernyataan.executeQuery()) {
+                if (!hasil.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(buatAset(hasil));
+            }
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal mencari aset " + kode, e);
+        }
     }
 
     @Override
     public List<Aset> semua() {
-        throw new UnsupportedOperationException("TODO minggu 11: semua");
+        String sql = """
+                SELECT kode, nama, jenis, status, kondisi, kapasitas, spesifikasi,
+                       nomor_inventaris, laboratorium, tingkat_risiko
+                FROM aset
+                """;
+
+        try (Connection koneksi = sumberKoneksi.get();
+             PreparedStatement pernyataan = koneksi.prepareStatement(sql);
+             ResultSet hasil = pernyataan.executeQuery()) {
+            List<Aset> aset = new ArrayList<>();
+            while (hasil.next()) {
+                aset.add(buatAset(hasil));
+            }
+            return aset;
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal mengambil semua aset", e);
+        }
     }
 
     @Override
     public void perbarui(Aset aset) {
-        throw new UnsupportedOperationException("TODO minggu 11: perbarui");
+        String sql = "UPDATE aset SET nama = ?, status = ?, kondisi = ? WHERE kode = ?";
+
+        try (Connection koneksi = sumberKoneksi.get();
+             PreparedStatement pernyataan = koneksi.prepareStatement(sql)) {
+            pernyataan.setString(1, aset.getNama());
+            pernyataan.setString(2, aset.getStatus().name());
+            pernyataan.setString(3, aset.getKondisi().name());
+            pernyataan.setString(4, aset.getKode());
+            pernyataan.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal memperbarui aset " + aset.getKode(), e);
+        }
     }
 
     @Override
     public boolean hapus(String kode) {
-        throw new UnsupportedOperationException("TODO minggu 11: hapus");
+        String sql = "DELETE FROM aset WHERE kode = ?";
+
+        try (Connection koneksi = sumberKoneksi.get();
+             PreparedStatement pernyataan = koneksi.prepareStatement(sql)) {
+            pernyataan.setString(1, kode);
+            return pernyataan.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal menghapus aset " + kode, e);
+        }
+    }
+
+    private Aset buatAset(ResultSet hasil) throws SQLException {
+        JenisAset jenis = JenisAset.valueOf(hasil.getString("jenis"));
+        String kode = hasil.getString("kode");
+        String nama = hasil.getString("nama");
+
+        Aset aset = switch (jenis) {
+            case RUANG -> AsetFactory.buat(jenis, kode, nama, hasil.getString("kapasitas"));
+            case LAPTOP -> AsetFactory.buat(
+                    jenis, kode, nama, hasil.getString("spesifikasi"), hasil.getString("nomor_inventaris"));
+            case ALAT_LAB -> AsetFactory.buat(
+                    jenis, kode, nama, hasil.getString("laboratorium"), hasil.getString("tingkat_risiko"));
+        };
+        aset.setStatus(StatusAset.valueOf(hasil.getString("status")));
+        aset.setKondisi(Kondisi.valueOf(hasil.getString("kondisi")));
+        return aset;
     }
 }
